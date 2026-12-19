@@ -1,0 +1,27 @@
+apiVersion: v1
+entries:
+  ans-cron:
+  - apiVersion: v2
+    appVersion: 1.0.0
+    created: "2026-12-19T20:30:26.787861604Z"
+    description: deployments template for ans-chile cron jobs
+    digest: ab048f91d17b9e0be9ef691da05bde060c3d03ee39ccd77fd1d28debb9e76f3d
+    icon: https://www.ant.cl/portal/img/logo_mi_portal.a890b3d2.svg
+    name: ans-cron
+    type: application
+    urls:
+    - charts/ans-cron-1.0.1.tgz
+    version: 1.0.1
+  ans-deploy:
+  - apiVersion: v2
+    appVersion: 1.0.0
+    created: "2026-12-19T20:17:40.600387679Z"
+    description: deployments template for ans-chile
+    digest: 31368508a2e605e0f16e116fa82ab172abbc9e60e14b045f971748ea0133e722
+    icon: https://www.ant.cl/portal/img/logo_mi_portal.a890b3d2.svg
+    name: ans-deploy
+    type: application
+    urls:
+    - charts/ans-deploy-2.3.0.tgz
+    version: 2.3.0
+generated: "2026-12-19T20:30:26.787445616Z"
