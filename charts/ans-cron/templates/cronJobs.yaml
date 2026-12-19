@@ -7,7 +7,7 @@ metadata:
   name: {{ $val.name }}-cron
 spec:
   schedule: {{ $val.schedule | quote}}
-  {{- if .Values.cron.isLocal }}
+  {{- if $val.isLocal }}
   timeZone: "America/Santiago"
   {{- end }}
   jobTemplate:

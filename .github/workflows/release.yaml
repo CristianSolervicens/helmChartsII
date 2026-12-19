@@ -25,6 +25,7 @@ jobs:
           # PRO-324: tests de render del chart. El plugin se fija por versión.
           helm plugin install https://github.com/helm-unittest/helm-unittest --version v1.1.2 --verify=false
           helm unittest charts/ans-deploy
+          helm unittest charts/ans-cron
           cd build
           mkdir charts
           cd charts

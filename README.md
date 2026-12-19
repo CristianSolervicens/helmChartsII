@@ -17,7 +17,7 @@ Now you can look for the available charts with the command:
 
 |NAME                   |CHART VERSION  |APP VERSION     |DESCRIPTION                                 |
 |-----------------------|---------------|----------------|--------------------------------------------|
-|anscharts/ans-cron     |1.0.0          |1.0.0           |deployments template for ans-chile cron jobs|
+|anscharts/ans-cron     |1.0.1          |1.0.0           |deployments template for ans-chile cron jobs|
 |anscharts/ans-deploy   |2.3.0          |1.0.0           |deployments template for ans-chile          |
 
 **Note:**
@@ -71,6 +71,11 @@ dependencies:
 * (+) **readinessProbe** (Para que K8 sepa cuando el pod está listo para recibir peticiones)
 * (+) **livenessProbe**  (Para que K8 sepa cuando el pod no está respondiendo y debe ser re-creado)
 * (+) **chart ans-cron** (con **isLocal**: bool).
+
+**ans-cron 1.0.1**
+
+* (Bug) `isLocal` por item de `cronjobs` no funcionaba: el template leía `.Values.cron.isLocal` dentro del `range` y el render fallaba. Ahora se lee de cada item.
+* Se quitan del `values.yaml` de ejemplo valores que parecían credenciales reales. Los secretos no deben ir en `env`; usar un Secret.
  
 
 **2.3.0 (PRO-324)**
@@ -102,5 +107,5 @@ Todo es opt-in: una app que no use estas opciones renderiza exactamente igual qu
   ```
 * (+) **`imagePullPolicy`** opcional por item de `deployment`. Si no viene, no se emite.
 * **`host`** sigue siendo opcional. Se recomienda definirlo, interno o público explícito, porque sin `host` el path responde en todos los hosts. No se hace obligatorio para no romper las apps 2.x existentes.
-* **Tests:** `helm unittest charts/ans-deploy` (plugin helm-unittest). Corren en cada pull request (`pr-checks.yaml`) y en el workflow de publicación, antes del package.
+* **Tests:** `helm unittest charts/ans-deploy` y `helm unittest charts/ans-cron` (plugin helm-unittest). Corren en cada pull request (`pr-checks.yaml`) y en el workflow de publicación, antes del package.
 * **Límites conocidos de 2.3.0:** una imagen fijada solo por digest (`image@sha256:...`) sin `tag` queda rechazada por `rejectMutableTags` aunque sea inmutable (hay que usar un tag fijo o `allowMutableTag: true`). `rate_limit` solo acepta valores escalares (números, textos, booleanos), no listas ni mapas.
