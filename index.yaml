@@ -12,17 +12,6 @@ entries:
     urls:
     - charts/ans-cron-1.0.1.tgz
     version: 1.0.1
-  - apiVersion: v2
-    appVersion: 1.0.0
-    created: "2026-12-19T20:17:40.599913163Z"
-    description: deployments template for ans-chile cron jobs
-    digest: 133b7a218f5d3d3776953c9925881e171559220d5af32a2696b600f03191c376
-    icon: https://www.ant.cl/portal/img/logo_mi_portal.a890b3d2.svg
-    name: ans-cron
-    type: application
-    urls:
-    - charts/ans-cron-1.0.0.tgz
-    version: 1.0.0
   ans-deploy:
   - apiVersion: v2
     appVersion: 1.0.0
