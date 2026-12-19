@@ -1,38 +1,38 @@
 ## Helm "anscharts" to simplify app deployment through Argo CD
 
-[Helm](https://helm.sh) must be installed prior the use of the charts.  Please refer to
+[Helm](https://helm.sh) must be installed before using the charts. Please refer to
 Helm's [documentation](https://helm.sh/docs) to get started.
 
 Once Helm has been set up correctly, add the repo as follows:
 
-    # helm repo add anscharts https://ans-chile.github.io/helmChartsii/
+    helm repo add anscharts https://cristiansolervicens.github.io/helmChartsII/
 
+Refresh to get the latest updates (always do it before using the repo):
 
-Refresh for the last updates (do it allways before using the repo):
+    helm repo update
 
-    # helm repo update
+Now you can look for the available charts with the command:
 
-Now you can use the repo and look for the available charts with the command:
+    helm search repo anscharts
 
-    # helm search repo ans-charts
-
-|NAME                   |CHART VERSION  |APP VERSION     |DESCRIPTION                       |
-|-----------------------|---------------|----------------|----------------------------------|
-|ans-charts/ans-deploy  |2.0.0          |1.0.0           |deployments template for ans-chile|
+|NAME                   |CHART VERSION  |APP VERSION     |DESCRIPTION                                 |
+|-----------------------|---------------|----------------|--------------------------------------------|
+|anscharts/ans-cron     |1.0.0          |1.0.0           |deployments template for ans-chile cron jobs|
+|anscharts/ans-deploy   |2.3.0          |1.0.0           |deployments template for ans-chile          |
 
 **Note:**
 
-When you use the charts with dependencies you have to use the Chart Version, no the App Version.
+When you use the charts as dependencies you have to use the Chart Version, not the App Version.
 
-To install an app with the chart (the namespace must exists or use --create-namespace).
+To install an app with the chart (the namespace must exist, or use --create-namespace):
 
     helm install release-name anscharts/ans-deploy -n namespace -f values.yaml
 
 To uninstall the chart:
 
-    helm delete release-name -n namespace
+    helm uninstall release-name -n namespace
 
-To use the Charts (**ans-deploy** or **ans-cron**):
+To use the charts (**ans-deploy** or **ans-cron**) as a dependency:
 
 ```
 apiVersion: v2
@@ -45,18 +45,24 @@ appVersion: "1.0"
 
 dependencies:
   - name: ans-deploy
-    version: 2.0.0
-    repository: https://ans-chile.github.io/helmChartsii/
+    version: 2.3.0
+    repository: https://cristiansolervicens.github.io/helmChartsII/
 ```
+
+## Publicación
+
+* El workflow `.github/workflows/release.yaml` corre con cada push a `main`: hace lint y tests, empaqueta los charts y los publica en la rama `gh-pages`, que GitHub Pages sirve en la URL de arriba.
+* Una versión ya publicada no se vuelve a publicar. Para publicar un cambio hay que subir `version` en el `Chart.yaml` del chart.
+* El workflow `.github/workflows/pr-checks.yaml` corre lint y tests en cada pull request hacia `main`.
 
 ## NOTAS DE MIGRACION ##
 
 **Valores entre paréntesis son los defaults**
 
-* Si la sección hpa no está presente no se asumiran réplicas, si está presente, pero sin especificaciones tendrá 3 replicas y escalado al 80%, se agrega ***targetCPUUtilizationPercentage*** que permite indicar en que condiciones de CPU se aplica el escalado. **Se permiten valores superiores a 100**.
+* Si la sección hpa no está presente no se asumirán réplicas, si está presente, pero sin especificaciones tendrá 3 replicas y escalado al 80%, se agrega ***targetCPUUtilizationPercentage*** que permite indicar en que condiciones de CPU se aplica el escalado. **Se permiten valores superiores a 100**.
 * Todas las secciones de tipo **Cron** tienen un parámetro adicional, _isLocal_: true si está presente la hora se ajustará a nuestra Zona horaria local.
 * Service -> timeouts -> connect (60000), read (120000), write (120000) en milisegundos y retries (3)
-* No se definien requests y limites por defecto, deben indicarse explícitamente.
+* No se definen requests y limites por defecto, deben indicarse explícitamente.
 * Permite simultáneamente el uso de Secrets y Persistent Volume.
 
 **2026-07-26**
@@ -64,7 +70,7 @@ dependencies:
 * (Bug) Se corrige error al crear **deployment sin service.**
 * (+) **readinessProbe** (Para que K8 sepa cuando el pod está listo para recibir peticiones)
 * (+) **livenessProbe**  (Para que K8 sepa cuando el pod no está respondiendo y debe ser re-creado)
-* (+) **chart ans-cron** (con **IsLocal**: bool).
+* (+) **chart ans-cron** (con **isLocal**: bool).
  
 
 **2.3.0 (PRO-324)**
@@ -96,5 +102,5 @@ Todo es opt-in: una app que no use estas opciones renderiza exactamente igual qu
   ```
 * (+) **`imagePullPolicy`** opcional por item de `deployment`. Si no viene, no se emite.
 * **`host`** sigue siendo opcional. Se recomienda definirlo, interno o público explícito, porque sin `host` el path responde en todos los hosts. No se hace obligatorio para no romper las apps 2.x existentes.
-* **Tests:** `helm unittest charts/ans-deploy` (plugin helm-unittest). Corren en el workflow de publicación, antes del package.
+* **Tests:** `helm unittest charts/ans-deploy` (plugin helm-unittest). Corren en cada pull request (`pr-checks.yaml`) y en el workflow de publicación, antes del package.
 * **Límites conocidos de 2.3.0:** una imagen fijada solo por digest (`image@sha256:...`) sin `tag` queda rechazada por `rejectMutableTags` aunque sea inmutable (hay que usar un tag fijo o `allowMutableTag: true`). `rate_limit` solo acepta valores escalares (números, textos, booleanos), no listas ni mapas.
