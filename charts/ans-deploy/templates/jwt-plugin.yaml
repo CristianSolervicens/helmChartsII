@@ -1,0 +1,40 @@
+{{- range $key, $val := .Values.deployment }}
+{{range $ing_key,$ing_val := $val.ingress }}
+---
+{{- if $ing_val.jwt}}
+apiVersion: configuration.konghq.com/v1
+kind: KongPlugin
+metadata:
+  name: {{ $ing_val.name }}-jwt
+plugin: jwt
+disabled: false
+config:
+  {{- range $key, $val := $ing_val.jwt.config }}
+  {{ $key }}: {{ $val }}
+  {{- end }} 
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $ing_val.name }}-jwt-credential
+type: Opaque
+stringData:
+  kongCredType: jwt
+  {{- range $key, $val := $ing_val.jwt.credential }}
+  {{ $key }}: {{ $val }}
+  {{- end }}
+---
+apiVersion: configuration.konghq.com/v1
+kind: KongConsumer
+metadata:
+  name: "{{ $ing_val.name }}-jwt-consumer"
+  annotations:
+    kubernetes.io/ingress.class: kong
+username: "{{ $ing_val.name }}-jwt-user"
+custom_id: "{{ $ing_val.name }}-jwt-user"
+credentials:
+  - {{ $ing_val.name }}-jwt-credential 
+{{- end}}
+---
+{{- end}}
+{{- end}}

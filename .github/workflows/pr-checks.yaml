@@ -1,0 +1,31 @@
+name: PR checks
+# PRO-324: release.yaml solo corre con push a main, así que los tests del chart
+# corrían por primera vez al publicar. Este workflow los corre en cada PR.
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'charts/**'
+      - '.github/workflows/**'
+
+permissions:
+  contents: read
+
+jobs:
+  chart-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout 🛎️
+        uses: actions/checkout@v3
+
+      - name: helm lint 🔍
+        run: |
+          helm lint charts/ans-deploy
+          helm lint charts/ans-cron
+
+      - name: helm unittest 🧪
+        run: |
+          # El plugin no trae firma, por eso --verify=false. Versión fijada.
+          helm plugin install https://github.com/helm-unittest/helm-unittest --version v1.1.2 --verify=false
+          helm unittest charts/ans-deploy

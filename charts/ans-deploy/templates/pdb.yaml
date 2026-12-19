@@ -1,0 +1,27 @@
+{{- range $key, $val := .Values.deployment }}
+{{- $min := 1 }}
+{{- if $val.hpa }}
+{{- $min = int ($val.hpa.minReplicas | default 1) }}
+{{- else if $val.replicas }}
+{{- $min = int $val.replicas }}
+{{- end }}
+{{- $maxUnavailable := 1 }}
+{{- if kindIs "map" $val.pdb }}
+{{- $maxUnavailable = $val.pdb.maxUnavailable | default 1 }}
+{{- end }}
+{{- if and (ne (toString $val.pdb) "false") (ge $min 2) }}
+---
+# Lets voluntary disruptions (node drain, AKS upgrade, maintenance) take
+# down at most one copy at a time, so the service never drops to zero
+# (Socius H-03 / C-04). Only created when the minimum is 2 or more copies.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $val.name | quote }}
+spec:
+  maxUnavailable: {{ $maxUnavailable }}
+  selector:
+    matchLabels:
+      app: {{ $val.name | quote }}
+{{- end }}
+{{- end }}

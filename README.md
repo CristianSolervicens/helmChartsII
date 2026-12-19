@@ -1,0 +1,100 @@
+## Helm "anscharts" to simplify app deployment through Argo CD
+
+[Helm](https://helm.sh) must be installed prior the use of the charts.  Please refer to
+Helm's [documentation](https://helm.sh/docs) to get started.
+
+Once Helm has been set up correctly, add the repo as follows:
+
+    # helm repo add anscharts https://ans-chile.github.io/helmChartsii/
+
+
+Refresh for the last updates (do it allways before using the repo):
+
+    # helm repo update
+
+Now you can use the repo and look for the available charts with the command:
+
+    # helm search repo ans-charts
+
+|NAME                   |CHART VERSION  |APP VERSION     |DESCRIPTION                       |
+|-----------------------|---------------|----------------|----------------------------------|
+|ans-charts/ans-deploy  |2.0.0          |1.0.0           |deployments template for ans-chile|
+
+**Note:**
+
+When you use the charts with dependencies you have to use the Chart Version, no the App Version.
+
+To install an app with the chart (the namespace must exists or use --create-namespace).
+
+    helm install release-name anscharts/ans-deploy -n namespace -f values.yaml
+
+To uninstall the chart:
+
+    helm delete release-name -n namespace
+
+To use the Charts (**ans-deploy** or **ans-cron**):
+
+```
+apiVersion: v2
+name: project
+description: A Helm chart for Kubernetes
+
+type: application
+version: 0.1.0
+appVersion: "1.0"
+
+dependencies:
+  - name: ans-deploy
+    version: 2.0.0
+    repository: https://ans-chile.github.io/helmChartsii/
+```
+
+## NOTAS DE MIGRACION ##
+
+**Valores entre paréntesis son los defaults**
+
+* Si la sección hpa no está presente no se asumiran réplicas, si está presente, pero sin especificaciones tendrá 3 replicas y escalado al 80%, se agrega ***targetCPUUtilizationPercentage*** que permite indicar en que condiciones de CPU se aplica el escalado. **Se permiten valores superiores a 100**.
+* Todas las secciones de tipo **Cron** tienen un parámetro adicional, _isLocal_: true si está presente la hora se ajustará a nuestra Zona horaria local.
+* Service -> timeouts -> connect (60000), read (120000), write (120000) en milisegundos y retries (3)
+* No se definien requests y limites por defecto, deben indicarse explícitamente.
+* Permite simultáneamente el uso de Secrets y Persistent Volume.
+
+**2026-07-26**
+
+* (Bug) Se corrige error al crear **deployment sin service.**
+* (+) **readinessProbe** (Para que K8 sepa cuando el pod está listo para recibir peticiones)
+* (+) **livenessProbe**  (Para que K8 sepa cuando el pod no está respondiendo y debe ser re-creado)
+* (+) **chart ans-cron** (con **IsLocal**: bool).
+ 
+
+**2.3.0 (PRO-324)**
+
+Todo es opt-in: una app que no use estas opciones renderiza exactamente igual que en 2.2.0.
+
+* (Bug) **Una sola anotación `konghq.com/plugins`** por ingress. Antes, si se combinaban `jwt`, `apikey` e `ip_restriction`, la anotación salía duplicada y solo valía la última. Ahora se unen con coma, en este orden: `ip-restriction`, `jwt`, `apikey` + `acl`, `rate-limiting` y los extras. Con un solo plugin el valor es el mismo; con `apikey` pasa de `x-apikey, x-acl` a `x-apikey,x-acl` (sin espacio).
+* (+) **`plugins: []`** por ingress, para sumar KongPlugins que ya existen en el namespace.
+* (+) **`rate_limit`** por ingress. Genera el KongPlugin `<ingress>-rate-limiting` con lo que se indique. Sin el bloque no se renderiza nada.
+
+  ```yaml
+  ingress:
+    - name: mi-app
+      path: /mi-app
+      rate_limit: { minute: 60, hour: 1000, policy: local, limit_by: ip }
+  ```
+* (+) **`apikey_sealed`** por ingress, en vez de `apikey` en texto plano. Genera un SealedSecret con el mismo nombre (`<ingress>-apikey-credential`) y la etiqueta `konghq.com/credential: key-auth`. Los valores se sellan con `kubeseal` antes de ponerlos en el values. Si viene `apikey` en claro, el render sigue igual que antes.
+
+  ```yaml
+  ingress:
+    - name: mi-app
+      path: /mi-app
+      apikey_sealed: { key: <texto-sellado>, kongCredType: <texto-sellado> }
+  ```
+* (+) **`imagePolicy.rejectMutableTags`** (false). Con `true`, el render falla si un `deployment` o `cronTabs` tiene `tag` vacío, `latest` o `PENDIENTE*`, o si un `cron` o `cronJobs` tiene `image` sin tag o terminada en `:latest`. Escape por item: `allowMutableTag: true`.
+
+  ```yaml
+  imagePolicy: { rejectMutableTags: true }
+  ```
+* (+) **`imagePullPolicy`** opcional por item de `deployment`. Si no viene, no se emite.
+* **`host`** sigue siendo opcional. Se recomienda definirlo, interno o público explícito, porque sin `host` el path responde en todos los hosts. No se hace obligatorio para no romper las apps 2.x existentes.
+* **Tests:** `helm unittest charts/ans-deploy` (plugin helm-unittest). Corren en el workflow de publicación, antes del package.
+* **Límites conocidos de 2.3.0:** una imagen fijada solo por digest (`image@sha256:...`) sin `tag` queda rechazada por `rejectMutableTags` aunque sea inmutable (hay que usar un tag fijo o `allowMutableTag: true`). `rate_limit` solo acepta valores escalares (números, textos, booleanos), no listas ni mapas.

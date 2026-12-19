@@ -1,0 +1,81 @@
+{{- range $key, $val := .Values.deployment }}
+{{- range $ing_key, $ing_val := $val.ingress }}
+---
+{{- if or $ing_val.apikey $ing_val.apikey_sealed }}
+{{- if $ing_val.apikey_sealed }}
+# PRO-324: credencial sellada (mismo nombre que la en claro). Con la etiqueta
+# konghq.com/credential el KIC 2.x y 3.x reconocen el Secret resultante.
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  creationTimestamp: null
+  name: {{ $ing_val.name }}-apikey-credential
+spec:
+  encryptedData:
+    key: {{ required "apikey_sealed.key es obligatorio" $ing_val.apikey_sealed.key }}
+    kongCredType: {{ required "apikey_sealed.kongCredType es obligatorio" $ing_val.apikey_sealed.kongCredType }}
+  template:
+    data: null
+    metadata:
+      creationTimestamp: null
+      name: {{ $ing_val.name }}-apikey-credential
+      namespace: {{ $.Release.Namespace }}
+      labels:
+        konghq.com/credential: key-auth
+{{- else }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $ing_val.name }}-apikey-credential
+type: Opaque
+stringData:
+  kongCredType: key-auth
+  key: {{ $ing_val.apikey}}
+{{- end }}
+
+---
+
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $ing_val.name }}-acl-credential
+type: Opaque
+stringData:
+  kongCredType: acl
+  group: {{ $ing_val.name}}-group
+
+---
+
+apiVersion: configuration.konghq.com/v1
+kind: KongConsumer
+metadata:
+  name: {{ $ing_val.name }}-apikey-consumer
+  annotations:
+    kubernetes.io/ingress.class: kong
+username: {{ $ing_val.name }}-apikey-user
+custom_id: {{ $ing_val.name }}-apikey-user
+credentials: 
+  - {{ $ing_val.name }}-apikey-credential
+  - {{ $ing_val.name }}-acl-credential
+---  
+
+apiVersion: configuration.konghq.com/v1
+kind: KongPlugin
+metadata:
+  name: {{ $ing_val.name }}-apikey
+plugin: key-auth
+
+--- 
+
+apiVersion: configuration.konghq.com/v1
+kind: KongPlugin
+metadata:
+  name: {{ $ing_val.name }}-acl
+plugin: acl
+config:
+  whitelist: [{{ $ing_val.name }}-group]
+  
+{{- end }}
+---
+{{- end }}
+{{- end }}

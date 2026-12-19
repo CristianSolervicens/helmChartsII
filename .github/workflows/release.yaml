@@ -1,0 +1,57 @@
+name: Build and Deploy charts
+on:
+  push:
+    branches:
+      - main
+jobs:
+  build-and-deploy:
+    concurrency: ci-${{ github.ref }} # Recommended if you intend to make multiple deployments in quick succession.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout 🛎️
+        uses: actions/checkout@v3
+
+      - name: Install and Build 🔧 # This example project is built using npm and outputs the result to the 'build' folder. Replace with the commands required to build your project, or remove this step entirely if your site is pre-built.
+        run: |
+          mkdir build
+          helm lint charts/ans-deploy
+          helm lint charts/ans-cron
+          # PRO-324: tests de render del chart. El plugin se fija por versión.
+          helm plugin install https://github.com/helm-unittest/helm-unittest --version v1.1.2 --verify=false
+          helm unittest charts/ans-deploy
+          cd build
+          mkdir charts
+          cd charts
+          helm package ../../charts/ans-deploy
+          helm package ../../charts/ans-cron
+          cd ..
+          # Merge into the index that is already published instead of regenerating
+          # it from scratch. A plain `helm repo index .` only sees the packages this
+          # run just built, so every previously released version vanishes from the
+          # repository and the deployments pinned to it stop resolving.
+          if curl -fsSL -o published-index.yaml https://ans-chile.github.io/helmChartsii/index.yaml; then
+            # Drop the packages whose version is already published, BEFORE indexing.
+            # A rebuild is not byte-identical once the chart sources moved without a
+            # version bump, so republishing one would replace a released .tgz with
+            # different bytes. Dropping it here also keeps `--merge` from overwriting
+            # the released entry with the rebuild's digest: what the scan finds wins
+            # over what the merge file says. To publish a change, bump Chart.yaml.
+            for tgz in charts/*.tgz; do
+              if grep -qF "$tgz" published-index.yaml; then
+                echo "Skipping $tgz, that version is already published"
+                rm -f "$tgz"
+              fi
+            done
+            helm repo index . --merge published-index.yaml
+            rm -f published-index.yaml
+          else
+            echo "No published index found, generating a new one"
+            helm repo index .
+          fi
+
+      - name: Deploy 🚀
+        uses: JamesIves/github-pages-deploy-action@v4.2.5
+        with:
+          branch: gh-pages # The branch the action should deploy to.
+          folder: build # The folder the action should deploy.
+          clean: false # Keep the .tgz packages of earlier releases; the merged index still points at them.

@@ -1,0 +1,120 @@
+# deployment:
+#   - name: hello-world
+#     image: "nginxdemos/hello"
+#     tag: "latest"
+#     requests:
+#       memory: "125Mi"
+#       cpu: "50m"
+#    hpa:
+#      maxReplicas: 3
+#      minReplicas: 1
+#      targetCPUUtilizationPercentage: 80
+#    replicas: 2              # fixed copy count; ignored when hpa is set (the HPA owns it)
+#    topologySpread: false    # opt out of the soft spread across nodes (on by default)
+#    pdb:                     # created automatically when the minimum is 2 or more copies
+#      maxUnavailable: 1      # default 1; pdb: false disables it
+#      use_grpc: true
+#    keyvault:
+#      data:
+#        - key: test2                         
+#          objectName: AntAnt-AntConnectionString
+#    service:
+#      targetPort: 80
+#      timeouts:
+#        connect: 60000
+#        read: 120000
+#        write: 120000
+#        retries: 0          # default 0 when omitted (3 up to 2.0.0)
+#    readinessProbe:
+#      path: /ready
+#      port: 8080
+#      initialDelaySeconds: 30
+#      periodSeconds: 10
+#      timeoutSeconds: 1
+#      failureThreshold: 3
+#      successThreshold: 1
+#    livenessProbe:
+#      path: /healthz
+#      port: 8080
+#      initialDelaySeconds: 30
+#      periodSeconds: 10
+#      timeoutSeconds: 1
+#      failureThreshold: 3
+    # dd_trace:
+    #   environment: "uat"
+    #   version: "v1"
+#    ingress:
+#      - name: default-ingress
+#        host: "internal-qa.ant.cl"
+#        strip_path: "true"
+#        path: /example
+#        # PRO-324 (2.3.0), todo opcional por ingress:
+#        # host: se recomienda definirlo (interno o público); sin host el path responde en todos los hosts.
+#        # rate_limit: { minute: 60, hour: 1000, policy: local, limit_by: ip }   # KongPlugin rate-limiting
+#        # plugins: [otro-kongplugin-existente]                                  # se suma a la anotación
+#        # apikey_sealed: { key: <sellado>, kongCredType: <sellado> }            # en vez de apikey en claro
+#        # imagePolicy: { rejectMutableTags: true } es global (raíz del values); allowMutableTag: true por item.
+#        ip_restriction:
+#          ips:
+#            - 127.0.0.1
+#            - 192.168.1.1
+#          message: "<script>window.location.assign('https://mantencion.ant.cl');</script><meta http-equiv='Cache-Control' content='no-cache, mustrevalidate'>"
+#      - name: default-ingress2
+#        strip_path: "true"
+#        apikey: secretapikey2 
+#        path: /example  
+#        jwt:
+#          config:
+#            secret_is_base64: false
+#            run_on_preflight: true
+#            maximum_expiration: 60
+#            claims_to_verify:
+#              - exp
+#          credential:    
+#            algorithm: HS256
+#            key: 
+#            secret: 
+#    vpa: "Off"
+#    volumeMounts:
+#      name: azure-blob-storage
+#      mountPath: /mnt/azure
+#      readOnly: false
+# cronTabs:
+#   - name: example-cronjob
+#     image: "ansregistry.azurecr.io/platform-engineering/example-cronjob"
+#     tag: "v0.0.1"
+#     schedule: "*/30 * * * *"
+#     isLocal: true
+#     requests:
+#       memory: "256Mi"
+#       cpu: "100m"
+#     dd_trace:
+#       environment: "qa"
+#       version: "v0.0.1" 
+
+# keyvault:
+#  identityID: ### identity id
+#  name: # kv name 
+#  tenantId: # azure tenant id
+#  data:
+#    - key: test2                         
+#      objectName: AntAnt-DbPassword
+
+    # secrets:
+    #   exampleSecret: exampleValuesecret
+
+    # env: 
+    #   example: example
+
+# cron:
+#  image:
+#  schedule:
+#  command:
+
+# persistentVolumeClaims:
+#  - name: azure-blob-storage                   # required
+#    storage: 5Gi                               # optional   
+#    storageClassName: azureblob-nfs-premium    # optional
+#    accessMode: ReadWriteMany                  # optional
+
+#

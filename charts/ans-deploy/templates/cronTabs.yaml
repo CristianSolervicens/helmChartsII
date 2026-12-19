@@ -1,0 +1,114 @@
+{{- if .Values.cronTabs }}
+{{- range $key, $val := .Values.cronTabs }}  
+{{- include "ans-deploy.rejectMutableTag" (dict "root" $ "name" (printf "cronTabs %s" $val.name) "tag" $val.tag "allow" $val.allowMutableTag) }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  labels:
+    {{- if $val.dd_trace }}
+    tags.datadoghq.com/env: "{{ $val.dd_trace.environment }}"
+    tags.datadoghq.com/service: "{{ $val.name }}-cronjob"
+    tags.datadoghq.com/version: "{{ $val.dd_trace.version }}"
+    {{- end}}
+    app: "{{ $val.name }}"
+  name: "{{ $val.name }}-cronjob"
+spec:
+  schedule: {{ $val.schedule | quote }}
+  {{- if $val.isLocal }}
+  timeZone: "America/Santiago"
+  {{- end }}
+  jobTemplate:
+    metadata:
+      labels:
+        app: "{{ $val.name }}"
+        {{- if $val.dd_trace }}
+        tags.datadoghq.com/env: "{{ $val.dd_trace.environment }}"
+        tags.datadoghq.com/service: "{{ $val.name }}-cronjob"
+        tags.datadoghq.com/version: "{{ $val.dd_trace.version }}"
+        {{- if $val.dd_trace }}
+          {{- if $val.dd_trace.admission }}
+        admission.datadoghq.com/enabled: "true"
+          {{- end }}
+        {{- end }}
+        {{- end }}
+      {{- if $val.dd_trace }}
+      {{- if $val.dd_trace.admission }}
+      annotations:
+        admission.datadoghq.com/{{ $val.dd_trace.admission.library }}-lib.version: {{ $val.dd_trace.admission.version }}
+      {{- end }}
+      {{- end }}
+    spec:
+      template:
+        spec:
+          containers:
+          - name: "{{ $val.name }}-container"
+            image: "{{ $val.image }}:{{ $val.tag }}"
+            imagePullPolicy: IfNotPresent            
+            envFrom:
+            {{- if $.Values.env }}
+              - configMapRef:
+                  name: {{ $.Release.Name }}-cm
+            {{- end }} 
+            {{- if $val.env }}
+              - configMapRef:
+                  name: {{ $.Release.Name }}-{{ $val.name }}-cm
+            {{- end }}
+            env:
+              {{- if $val.dd_trace}}
+              - name: DD_AGENT_HOST
+                valueFrom:
+                  fieldRef:
+                    fieldPath: status.hostIP
+              - name: DD_ENV
+                valueFrom:
+                  fieldRef:
+                    fieldPath: metadata.labels['tags.datadoghq.com/env']
+              - name: DD_VERSION
+                valueFrom:
+                  fieldRef:
+                    fieldPath: metadata.labels['tags.datadoghq.com/version']
+              - name: DD_LOGS_INJECTION
+                value: "true"
+              - name: DD_SERVICE
+                valueFrom:
+                  fieldRef:
+                    fieldPath: metadata.labels['tags.datadoghq.com/service']
+              {{- end}}
+              {{- if $.Values.secrets }}
+              {{- range $s_key, $s_val := $.Values.secrets }}
+              - name: {{ $s_key }}
+                valueFrom:
+                  secretKeyRef:
+                    name: {{ $.Release.Name }}-secret
+                    key: {{ $s_key }}
+              {{- end }} 
+              {{- end }}
+              #precedence the latest, adds the secrets specific to deployment if exists
+              {{- if $val.secrets }}
+              {{- range $key, $secret := $val.secrets }}
+              - name: {{ $key }}
+                valueFrom:
+                  secretKeyRef:
+                    name: {{ $.Release.Name }}-{{ $val.name }}-secret
+                    key: {{ $key }}
+              {{- end }}
+              {{- end }}
+            resources:
+              requests:
+                {{- if $val.requests }}              
+                memory: {{ $val.requests.memory | default "125Mi"}}
+                cpu: {{ $val.requests.cpu | default "50m"}}
+                {{- else }}
+                memory: "125Mi"
+                cpu: "50m"
+                {{- end }}
+              limits:
+                {{- if $val.limits }}
+                memory: {{ $val.limits.memory | default "2Gi"}}              
+                {{- else }}
+                memory: "2Gi"              
+                {{- end }}
+          restartPolicy: OnFailure
+{{- end }}
+{{- end }}

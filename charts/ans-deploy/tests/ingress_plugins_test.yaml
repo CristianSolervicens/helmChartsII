@@ -1,0 +1,78 @@
+suite: PRO-324 anotación única de plugins de Kong
+templates:
+  - templates/ingress.yaml
+tests:
+  - it: jwt + apikey + ip_restriction + rate_limit + plugins extra salen en UNA anotación, en orden
+    set:
+      deployment:
+        - name: app
+          image: reg/app
+          tag: "1.0.0"
+          ingress:
+            - name: all
+              path: /all
+              jwt: { config: { run_on_preflight: true }, credential: { algorithm: HS256, key: k, secret: s } }
+              apikey: plainkey
+              ip_restriction: { ips: ["1.1.1.1"], message: "x" }
+              rate_limit: { minute: 60 }
+              plugins: [extra-one]
+    asserts:
+      - equal:
+          path: metadata.annotations["konghq.com/plugins"]
+          value: all-ip-restriction,all-jwt,all-apikey,all-acl,all-rate-limiting,extra-one
+
+  - it: un solo plugin queda igual que en 2.2.0 (jwt)
+    set:
+      deployment:
+        - name: app
+          image: reg/app
+          tag: "1.0.0"
+          ingress:
+            - name: j
+              path: /j
+              jwt: { config: { run_on_preflight: true }, credential: { algorithm: HS256, key: k, secret: s } }
+    asserts:
+      - equal:
+          path: metadata.annotations["konghq.com/plugins"]
+          value: j-jwt
+
+  - it: sin plugins no hay anotación konghq.com/plugins
+    set:
+      deployment:
+        - name: app
+          image: reg/app
+          tag: "1.0.0"
+          ingress:
+            - name: plain
+              path: /plain
+    asserts:
+      - notExists:
+          path: metadata.annotations["konghq.com/plugins"]
+
+  - it: sin host no aparece host
+    set:
+      deployment:
+        - name: app
+          image: reg/app
+          tag: "1.0.0"
+          ingress:
+            - name: nohost
+              path: /nohost
+    asserts:
+      - notExists:
+          path: spec.rules[0].host
+
+  - it: con host aparece host
+    set:
+      deployment:
+        - name: app
+          image: reg/app
+          tag: "1.0.0"
+          ingress:
+            - name: withhost
+              path: /withhost
+              host: internal.example
+    asserts:
+      - equal:
+          path: spec.rules[0].host
+          value: internal.example

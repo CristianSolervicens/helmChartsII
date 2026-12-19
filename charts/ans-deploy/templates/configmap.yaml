@@ -1,0 +1,12 @@
+{{- if and .Values.env }}
+---
+apiVersion: v1
+data:
+  {{- range $key, $val := .Values.env }}
+  {{ $key }}: {{ $val | quote}}
+  {{- end }}  
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-cm
+---
+{{- end }}

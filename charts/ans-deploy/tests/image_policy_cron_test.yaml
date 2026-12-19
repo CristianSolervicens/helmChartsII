@@ -1,0 +1,33 @@
+suite: PRO-324 imagePolicy en cronJobs y cron
+templates:
+  - templates/cronJobs.yaml
+tests:
+  - it: con la política activa, curl:latest en cronJobs falla
+    set:
+      imagePolicy: { rejectMutableTags: true }
+      cronJobs:
+        - image: curlimages/curl:latest
+          schedule: "* * * * *"
+    asserts:
+      - failedTemplate:
+          errorPattern: sin tag o con :latest
+
+  - it: con la política activa, imagen sin tag falla
+    set:
+      imagePolicy: { rejectMutableTags: true }
+      cronJobs:
+        - image: curlimages/curl
+          schedule: "* * * * *"
+    asserts:
+      - failedTemplate:
+          errorPattern: sin tag o con :latest
+
+  - it: con un tag fijo pasa
+    set:
+      imagePolicy: { rejectMutableTags: true }
+      cronJobs:
+        - image: curlimages/curl:8.10.1
+          schedule: "* * * * *"
+    asserts:
+      - isKind:
+          of: CronJob

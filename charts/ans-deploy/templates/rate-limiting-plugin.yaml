@@ -1,0 +1,17 @@
+{{- range $key, $val := .Values.deployment }}
+{{- range $ing_key, $ing_val := $val.ingress }}
+{{- if $ing_val.rate_limit }}
+---
+# PRO-324: opt-in por ingress. Sin el bloque rate_limit no se renderiza nada.
+apiVersion: configuration.konghq.com/v1
+kind: KongPlugin
+metadata:
+  name: {{ $ing_val.name }}-rate-limiting
+plugin: rate-limiting
+config:
+  {{- range $rl_key, $rl_val := $ing_val.rate_limit }}
+  {{ $rl_key }}: {{ $rl_val }}
+  {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

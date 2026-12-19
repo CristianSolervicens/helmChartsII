@@ -1,0 +1,64 @@
+suite: PRO-324 apikey sellada
+templates:
+  - templates/apikey-plugin.yaml
+tests:
+  - it: apikey_sealed genera un SealedSecret con el mismo nombre y la etiqueta de credencial
+    set:
+      deployment:
+        - name: app
+          image: reg/app
+          tag: "1.0.0"
+          ingress:
+            - name: sealed
+              path: /sealed
+              apikey_sealed: { key: AgAAAA, kongCredType: AgBBBB }
+    asserts:
+      - isKind:
+          of: SealedSecret
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: sealed-apikey-credential
+        documentIndex: 0
+      - equal:
+          path: spec.encryptedData.key
+          value: AgAAAA
+        documentIndex: 0
+      - equal:
+          path: spec.template.metadata.labels["konghq.com/credential"]
+          value: key-auth
+        documentIndex: 0
+
+  - it: apikey_sealed no genera ningún Secret con stringData de la clave
+    set:
+      deployment:
+        - name: app
+          image: reg/app
+          tag: "1.0.0"
+          ingress:
+            - name: sealed
+              path: /sealed
+              apikey_sealed: { key: AgAAAA, kongCredType: AgBBBB }
+    asserts:
+      - notExists:
+          path: stringData.key
+        documentIndex: 0
+
+  - it: la apikey en claro sigue generando el Secret como en 2.2.0
+    set:
+      deployment:
+        - name: app
+          image: reg/app
+          tag: "1.0.0"
+          ingress:
+            - name: plainkey
+              path: /plainkey
+              apikey: plainvalue
+    asserts:
+      - isKind:
+          of: Secret
+        documentIndex: 0
+      - equal:
+          path: stringData.key
+          value: plainvalue
+        documentIndex: 0

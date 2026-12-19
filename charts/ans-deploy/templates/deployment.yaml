@@ -1,0 +1,214 @@
+{{- range $key, $val := .Values.deployment }}
+{{- include "ans-deploy.rejectMutableTag" (dict "root" $ "name" (printf "deployment %s" $val.name) "tag" $val.tag "allow" $val.allowMutableTag) }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    {{- if $val.dd_trace}}
+    tags.datadoghq.com/env: {{ $val.dd_trace.environment | quote }}
+    tags.datadoghq.com/service: {{ $val.name | quote }}
+    tags.datadoghq.com/version: {{ $val.dd_trace.version | quote }}
+    {{- end}}
+    app: {{ required "Deployment name is required" $val.name | quote }}
+  name: {{ $val.name | quote }}
+spec:  
+  {{- if and $val.replicas (not $val.hpa) }}
+  replicas: {{ $val.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: {{ $val.name | quote }}
+  template:
+    metadata:
+      labels:
+        app: {{ $val.name | quote }}
+        {{- if $val.dd_trace}}
+        tags.datadoghq.com/env: {{ $val.dd_trace.environment | quote }}
+        tags.datadoghq.com/service: {{ $val.name | quote }}
+        tags.datadoghq.com/version: {{ $val.dd_trace.version | quote }}
+        {{- if $val.dd_trace}}
+          {{- if $val.dd_trace.admission}}
+        admission.datadoghq.com/enabled: "true"
+          {{- end}}
+        {{- end}}
+        {{- end}}
+      {{- if $val.dd_trace}}
+      {{- if $val.dd_trace.admission}}
+      annotations:
+        admission.datadoghq.com/{{ $val.dd_trace.admission.library }}-lib.version: {{ $val.dd_trace.admission.version }}
+      {{- end}}
+      {{- end}}
+    spec:
+      nodeSelector:
+        kubernetes.io/os: linux
+      {{- if ne (toString $val.topologySpread) "false" }}
+      # Soft spread across nodes: never blocks scheduling, it only prefers
+      # placing the copies on different nodes (Socius H-03 / C-04).
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: {{ $val.name | quote }}
+      {{- end }}
+      containers:
+        - image: {{ required "Image is required" $val.image }}:{{ $val.tag }}
+          {{- if $val.imagePullPolicy }}
+          imagePullPolicy: {{ $val.imagePullPolicy }}
+          {{- end }}
+          name: {{ $val.name | quote }}
+          {{- if $val.readinessProbe }}
+          readinessProbe:
+            httpGet:
+              path: {{ required "Readiness probe path is required" $val.readinessProbe.path }}
+              port: {{ required "Readiness probe port is required" $val.readinessProbe.port }}
+            initialDelaySeconds: {{ $val.readinessProbe.initialDelaySeconds | default 30 }}
+            periodSeconds: {{ $val.readinessProbe.periodSeconds | default 10 }}
+            timeoutSeconds: {{ $val.readinessProbe.timeoutSeconds | default 1 }}
+            failureThreshold: {{ $val.readinessProbe.failureThreshold | default 3 }}
+            successThreshold: {{ $val.readinessProbe.successThreshold | default 1 }}
+          {{- end }}
+          {{- if $val.livenessProbe }}
+          livenessProbe:
+            httpGet:
+              path: {{ required "Liveness probe path is required" $val.livenessProbe.path }}
+              port: {{ required "Liveness probe port is required" $val.livenessProbe.port }}
+            initialDelaySeconds: {{ $val.livenessProbe.initialDelaySeconds | default 30 }}
+            periodSeconds: {{ $val.livenessProbe.periodSeconds | default 10 }}
+            timeoutSeconds: {{ $val.livenessProbe.timeoutSeconds | default 1 }}
+            failureThreshold: {{ $val.livenessProbe.failureThreshold | default 3 }}
+          {{- end }}
+          envFrom:
+          {{- if $.Values.env }}
+            - configMapRef:
+                name: {{ $.Release.Name }}-cm
+          {{- end }}
+          {{- if $val.env }}
+            - configMapRef:
+                name: {{ $.Release.Name }}-{{ $val.name }}-cm
+          {{- end }}
+          env:
+            {{- if $val.dd_trace}}
+            - name: DD_AGENT_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            - name: DD_ENV
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/env']
+            - name: DD_VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/version']
+            - name: DD_LOGS_INJECTION
+              value: "true"
+            - name: DD_SERVICE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/service']
+            {{- end}}
+            {{- if $.Values.secrets }}
+            {{- range $s_key, $s_val := $.Values.secrets }}
+            - name: {{ $s_key }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Release.Name }}-secret
+                  key: {{ $s_key }} 
+            {{- end }} 
+            {{- end }}
+            {{- if $val.secrets }}
+            {{- range $sec_key, $secret := $val.secrets }}
+            - name: {{ $sec_key }}
+              valueFrom:
+                secretKeyRef:
+                  name: "{{ $.Release.Name }}-{{ $val.name }}-secret"
+                  key: {{ $sec_key }}
+            {{- end }} 
+            {{- end }}
+            {{- if $.Values.keyvault }}
+            {{- if $.Values.keyvault.data}}
+            {{- range $key, $val := $.Values.keyvault.data }}
+            - name: {{ $val.key }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Release.Name }}-kv
+                  key: {{ $val.key }}
+            {{- end }} 
+            {{- end }}
+            {{- end }}
+            {{- if $val.keyvault }}
+            {{- if $val.keyvault.data}}
+            {{- range $key_sec, $val_sec := $val.keyvault.data }}
+            - name: {{ $val_sec.key }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Release.Name }}-kv
+                  key: {{ $val_sec.key }}
+            {{- end }}
+            {{- end }}
+            {{- end }}
+          {{- if or $val.requests $val.limits }}
+          resources:
+            {{- if $val.requests }}
+            requests:
+              {{- if $val.requests.memory }}
+              memory: {{ required "Memory request is required" $val.requests.memory }}
+              {{- end }}
+              {{- if $val.requests.cpu }}
+              cpu: {{ required "CPU request is required" $val.requests.cpu }}
+              {{- end }}
+            {{- end }}
+            {{- if $val.limits }}
+            limits:
+              {{- if $val.limits.memory }}
+              memory: {{ required "If limits is declared Memory limit is required" $val.limits.memory }} 
+              {{- end }}
+              {{- if $val.limits.cpu }}
+              cpu: {{ required "If limits is declared, CPU limit is required" $val.limits.cpu }}
+              {{- end }}
+            {{- end }}
+          {{- end }}
+          {{- if or $val.keyvault $val.volumeMounts }}
+          volumeMounts:
+            {{- if $val.keyvault }}
+            - name: secrets-store-{{ $.Release.Name}}
+              mountPath: "/mnt/secrets-store"
+              readOnly: true
+            {{- end }}
+            {{- if $val.volumeMounts }}
+            - name: persistent-storage-{{ $val.name }}
+              mountPath: {{ $val.volumeMounts.mountPath }}
+              readOnly: {{ $val.volumeMounts.readOnly | default "false" }}
+            {{- end }}
+          {{- end }}
+      {{- if or $val.keyvault $val.volumeMounts }}
+      volumes:
+        {{- if $val.keyvault }}
+        - name: secrets-store-{{ $.Release.Name}}
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: azkv-{{ $.Release.Name | lower}}
+        {{- end }}
+        {{- if $val.volumeMounts }}
+        - name: persistent-storage-{{ $val.name }}
+          persistentVolumeClaim:
+            claimName: {{ $val.volumeMounts.name }}-pvc
+        {{- end }}
+      {{- end }}
+      tolerations:
+        - key: "kubernetes.azure.com/scalesetpriority"
+          operator: "Equal"
+          {{- if $val.workload }}
+          value: {{ $val.workload | default "spot"}}
+          {{- else}}
+          value: "spot"
+          {{- end }}
+          effect: "NoSchedule"
+---
+{{- end}}

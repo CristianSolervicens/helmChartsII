@@ -1,0 +1,70 @@
+suite: PRO-324 imagePolicy.rejectMutableTags
+templates:
+  - templates/deployment.yaml
+tests:
+  - it: con la política activa, tag latest falla
+    set:
+      imagePolicy: { rejectMutableTags: true }
+      deployment:
+        - name: app
+          image: reg/app
+          tag: latest
+    asserts:
+      - failedTemplate:
+          errorPattern: tag mutable o inválido
+
+  - it: con la política activa, tag PENDIENTE falla
+    set:
+      imagePolicy: { rejectMutableTags: true }
+      deployment:
+        - name: app
+          image: reg/app
+          tag: PENDIENTE-PRIMER-BUILD
+    asserts:
+      - failedTemplate:
+          errorPattern: tag mutable o inválido
+
+  - it: con allowMutableTag el item pasa
+    set:
+      imagePolicy: { rejectMutableTags: true }
+      deployment:
+        - name: app
+          image: reg/app
+          tag: latest
+          allowMutableTag: true
+    asserts:
+      - isKind:
+          of: Deployment
+
+  - it: sin la política, latest pasa como en 2.2.0
+    set:
+      deployment:
+        - name: app
+          image: reg/app
+          tag: latest
+    asserts:
+      - isKind:
+          of: Deployment
+
+  - it: con un tag fijo pasa
+    set:
+      imagePolicy: { rejectMutableTags: true }
+      deployment:
+        - name: app
+          image: reg/app
+          tag: "2026-11-23-abc1234"
+    asserts:
+      - isKind:
+          of: Deployment
+
+  - it: imagePullPolicy solo se emite si viene en el item
+    set:
+      deployment:
+        - name: app
+          image: reg/app
+          tag: "1.0.0"
+          imagePullPolicy: Always
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].imagePullPolicy
+          value: Always

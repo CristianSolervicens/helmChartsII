@@ -1,0 +1,27 @@
+{{- if .Values.cron }}
+{{- include "ans-deploy.rejectMutableImage" (dict "root" $ "name" "cron" "image" .Values.cron.image "allow" .Values.cron.allowMutableTag) }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Release.Name }}-cron
+spec:
+  schedule: {{ .Values.cron.schedule | quote}}
+  {{- if .Values.cron.isLocal }}
+  timeZone: "America/Santiago"
+  {{- end }}
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: {{ .Release.Name }}-cron
+            image: {{ .Values.cron.image}}
+            imagePullPolicy: IfNotPresent
+            command:
+            - /bin/sh
+            - -c
+            - {{ .Values.cron.command | quote}}
+          restartPolicy: OnFailure
+---
+{{- end }}

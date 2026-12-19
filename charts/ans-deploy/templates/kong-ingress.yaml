@@ -1,0 +1,21 @@
+{{- range $key, $val := .Values.deployment }}
+---
+{{- if hasKey $val "service" }}
+{{- if hasKey $val.service "timeouts" }}
+apiVersion: configuration.konghq.com/v1
+kind: KongIngress
+metadata:
+  name: {{ $val.name }}-kingress
+proxy:
+  connect_timeout: {{ $val.service.timeouts.connect | default 60000 }}
+  read_timeout: {{ $val.service.timeouts.read | default 60000 }}
+  write_timeout: {{ $val.service.timeouts.write | default 60000 }}
+  {{- if hasKey $val.service.timeouts "retries" }}
+  retries: {{ $val.service.timeouts.retries | default 0 }}
+  {{- else }}
+  retries: 0
+  {{- end }}
+{{- end }}
+{{- end }}
+---
+{{- end }}
