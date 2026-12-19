@@ -3,6 +3,12 @@ on:
   push:
     branches:
       - main
+
+# El deploy hace push a la rama gh-pages con el GITHUB_TOKEN. Sin este permiso
+# el token es de solo lectura y el push falla con 403.
+permissions:
+  contents: write
+
 jobs:
   build-and-deploy:
     concurrency: ci-${{ github.ref }} # Recommended if you intend to make multiple deployments in quick succession.
@@ -29,7 +35,7 @@ jobs:
           # it from scratch. A plain `helm repo index .` only sees the packages this
           # run just built, so every previously released version vanishes from the
           # repository and the deployments pinned to it stop resolving.
-          if curl -fsSL -o published-index.yaml https://ans-chile.github.io/helmChartsii/index.yaml; then
+          if curl -fsSL -o published-index.yaml https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/index.yaml; then
             # Drop the packages whose version is already published, BEFORE indexing.
             # A rebuild is not byte-identical once the chart sources moved without a
             # version bump, so republishing one would replace a released .tgz with
