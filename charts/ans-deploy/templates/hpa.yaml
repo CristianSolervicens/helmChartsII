@@ -1,6 +1,7 @@
 {{- range $key, $val := .Values.deployment }}
 ---
-{{- if $val.hpa }} 
+{{- /* con keda nunca hay HPA del chart: KEDA crea el suyo (keda.yaml valida que no haya hpa) */}}
+{{- if and $val.hpa (not $val.keda) }}
 apiVersion: autoscaling/v1
 kind: HorizontalPodAutoscaler
 metadata:

@@ -13,7 +13,8 @@ metadata:
     app: {{ required "Deployment name is required" $val.name | quote }}
   name: {{ $val.name | quote }}
 spec:  
-  {{- if and $val.replicas (not $val.hpa) }}
+  {{- /* con keda las réplicas las maneja KEDA: nunca se escribe spec.replicas */}}
+  {{- if and $val.replicas (not $val.hpa) (not $val.keda) }}
   replicas: {{ $val.replicas }}
   {{- end }}
   revisionHistoryLimit: 3
@@ -41,6 +42,9 @@ spec:
       {{- end}}
       {{- end}}
     spec:
+      {{- if hasKey $val "terminationGracePeriodSeconds" }}
+      terminationGracePeriodSeconds: {{ $val.terminationGracePeriodSeconds | int64 }}
+      {{- end }}
       nodeSelector:
         kubernetes.io/os: linux
       {{- if ne (toString $val.topologySpread) "false" }}
@@ -65,7 +69,8 @@ spec:
             httpGet:
               path: {{ required "Readiness probe path is required" $val.readinessProbe.path }}
               port: {{ required "Readiness probe port is required" $val.readinessProbe.port }}
-            initialDelaySeconds: {{ $val.readinessProbe.initialDelaySeconds | default 30 }}
+            {{- /* hasKey: permite 0 (antes "default 30" convertía el 0 en 30) */}}
+            initialDelaySeconds: {{ hasKey $val.readinessProbe "initialDelaySeconds" | ternary $val.readinessProbe.initialDelaySeconds 30 }}
             periodSeconds: {{ $val.readinessProbe.periodSeconds | default 10 }}
             timeoutSeconds: {{ $val.readinessProbe.timeoutSeconds | default 1 }}
             failureThreshold: {{ $val.readinessProbe.failureThreshold | default 3 }}
@@ -76,7 +81,7 @@ spec:
             httpGet:
               path: {{ required "Liveness probe path is required" $val.livenessProbe.path }}
               port: {{ required "Liveness probe port is required" $val.livenessProbe.port }}
-            initialDelaySeconds: {{ $val.livenessProbe.initialDelaySeconds | default 30 }}
+            initialDelaySeconds: {{ hasKey $val.livenessProbe "initialDelaySeconds" | ternary $val.livenessProbe.initialDelaySeconds 30 }}
             periodSeconds: {{ $val.livenessProbe.periodSeconds | default 10 }}
             timeoutSeconds: {{ $val.livenessProbe.timeoutSeconds | default 1 }}
             failureThreshold: {{ $val.livenessProbe.failureThreshold | default 3 }}

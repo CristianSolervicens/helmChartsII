@@ -9,7 +9,8 @@
 {{- if kindIs "map" $val.pdb }}
 {{- $maxUnavailable = $val.pdb.maxUnavailable | default 1 }}
 {{- end }}
-{{- if and (ne (toString $val.pdb) "false") (ge $min 2) }}
+{{- /* con keda el PDB (maxUnavailable: 0) lo genera keda.yaml */}}
+{{- if and (not $val.keda) (ne (toString $val.pdb) "false") (ge $min 2) }}
 ---
 # Lets voluntary disruptions (node drain, AKS upgrade, maintenance) take
 # down at most one copy at a time, so the service never drops to zero
