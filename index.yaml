@@ -15,6 +15,17 @@ entries:
   ans-deploy:
   - apiVersion: v2
     appVersion: 1.0.0
+    created: "2026-12-20T08:12:52.427530916Z"
+    description: deployments template for ans-chile
+    digest: 4c61e9d5078006acdbd705289ccf1ad53a0311f60fa0073b942839b223c5c403
+    icon: https://www.ant.cl/portal/img/logo_mi_portal.a890b3d2.svg
+    name: ans-deploy
+    type: application
+    urls:
+    - charts/ans-deploy-2.5.0.tgz
+    version: 2.5.0
+  - apiVersion: v2
+    appVersion: 1.0.0
     created: "2026-12-20T04:42:07.076248453Z"
     description: deployments template for ans-chile
     digest: 6a0af87f817f8885f4808677e060c07a2d00d045a5c46fd82ab80d50fa9e7527
@@ -35,4 +46,4 @@ entries:
     urls:
     - charts/ans-deploy-2.3.0.tgz
     version: 2.3.0
-generated: "2026-12-20T04:42:07.07557221Z"
+generated: "2026-12-20T08:12:52.426777966Z"
