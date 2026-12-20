@@ -76,7 +76,8 @@
 #            secret: 
 #    terminationGracePeriodSeconds: 60   # optional (2.4.0)
 #    keda:                    # 2.4.0: scale to zero with the KEDA HTTP add-on (excludes hpa/replicas, needs service + readinessProbe)
-#      hosts: [app.example.cl]          # default: hosts of the ingress items
+#      hosts: [app.example.cl]          # default: hosts of the ingress items; 2.5.0: optional, the Service DNS names
+#                                       # (<name>, <name>.<ns>, <name>.<ns>.svc, ...svc.cluster.local) are always added
 #      minReplicas: 0                   # default 0
 #      maxReplicas: 1                   # default 1
 #      targetConcurrency: 1             # default 1

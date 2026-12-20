@@ -110,6 +110,19 @@ Todo es opt-in: una app que no use estas opciones renderiza exactamente igual qu
 * **Tests:** `helm unittest charts/ans-deploy` y `helm unittest charts/ans-cron` (plugin helm-unittest). Corren en cada pull request (`pr-checks.yaml`) y en el workflow de publicación, antes del package.
 * **Límites conocidos de 2.3.0:** una imagen fijada solo por digest (`image@sha256:...`) sin `tag` queda rechazada por `rejectMutableTags` aunque sea inmutable (hay que usar un tag fijo o `allowMutableTag: true`). `rate_limit` solo acepta valores escalares (números, textos, booleanos), no listas ni mapas.
 
+**2.5.0 — KEDA para apps sin host (llamadas por Service o por path)**
+
+Solo cambia el render de las apps con `keda`; el resto queda igual que en 2.4.0.
+
+* (+) **`keda.hosts` pasa a ser opcional.** El `HTTPScaledObject` incluye siempre los nombres DNS del Service de la app (`<app>`, `<app>.<ns>`, `<app>.<ns>.svc`, `<app>.<ns>.svc.cluster.local`), además de `keda.hosts` o los host de los ingress.
+* (+) El Service `<app>-keda-interceptor` lleva `konghq.com/host-header: <app>.<ns>.svc`, y los `ingress` sin `host` de una app con `keda` llevan `konghq.com/preserve-host: "false"`. Así, un path sin host que entra por Kong llega al interceptor identificado como `<app>.<ns>.svc`.
+* Un CronJob (u otra app) que llamaba a `http://<app>.<ns>.svc/<path>` pasa a llamar al interceptor con ese Host. Con la app en 0, el Service no tiene pods:
+
+  ```
+  curl -H 'Host: <app>.<ns>.svc' http://keda-add-ons-http-interceptor-proxy.keda.svc:8080/<path>
+  ```
+* Ya no falla por falta de host.
+
 **2.4.0 — escalado a cero con KEDA**
 
 Todo es opt-in: una app sin `keda` renderiza igual que en 2.3.0, salvo el arreglo de `initialDelaySeconds: 0`.
@@ -120,7 +133,7 @@ Todo es opt-in: una app sin `keda` renderiza igual que en 2.3.0, salvo el arregl
   * Service `ExternalName` `<app>-keda-interceptor` hacia el interceptor del add-on, con su `KongIngress` (timeouts y `retries: 0`). Uno por app, para no compartir timeouts.
   * Los `ingress` de la app pasan a apuntar a `<app>-keda-interceptor`. Los plugins (`jwt`, `apikey`, `ip_restriction`, `rate_limit`, `plugins`) siguen funcionando.
   * **No** genera HPA ni `spec.replicas`: el HPA lo crea KEDA, y Argo CD no tiene un número de réplicas que revertir.
-  * El render falla si se combina con `hpa`, `replicas` o `use_grpc`, o si falta `service`, `readinessProbe` o algún host.
+  * El render falla si se combina con `hpa`, `replicas` o `use_grpc`, o si falta `service`, `readinessProbe` o algún host (desde 2.5.0 los hosts son opcionales).
 
   ```yaml
   deployment:
