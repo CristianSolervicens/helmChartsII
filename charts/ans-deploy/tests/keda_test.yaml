@@ -1,4 +1,6 @@
-suite: 2.4.0 keda (escalado a cero con el KEDA HTTP add-on)
+suite: 2.4.0/2.5.0 keda (escalado a cero con el KEDA HTTP add-on)
+release:
+  namespace: ns1
 templates:
   - templates/keda.yaml
   - templates/deployment.yaml
@@ -28,7 +30,7 @@ tests:
     documentSelector: { path: kind, value: HTTPScaledObject }
     asserts:
       - equal: { path: metadata.name, value: app }
-      - equal: { path: spec.hosts, value: [app.example.cl] }
+      - equal: { path: spec.hosts, value: [app.example.cl, app, app.ns1, app.ns1.svc, app.ns1.svc.cluster.local] }
       - equal: { path: spec.scaleTargetRef.service, value: app }
       - equal: { path: spec.scaleTargetRef.port, value: 80 }
       - equal: { path: spec.replicas, value: { min: 0, max: 1 } }
@@ -112,7 +114,7 @@ tests:
       - failedTemplate:
           errorPattern: "no se define replicas"
 
-  - it: falla sin hosts
+  - it: sin hosts usa los nombres DNS del Service (2.5.0)
     template: templates/keda.yaml
     set:
       deployment:
@@ -123,8 +125,37 @@ tests:
           readinessProbe: { path: /, port: 80 }
           keda: { minReplicas: 0 }
     asserts:
-      - failedTemplate:
-          errorPattern: "keda requiere hosts"
+      - equal: { path: spec.hosts, value: [app, app.ns1, app.ns1.svc, app.ns1.svc.cluster.local] }
+        documentSelector: { path: kind, value: HTTPScaledObject }
+      - equal:
+          path: metadata.annotations["konghq.com/host-header"]
+          value: app.ns1.svc
+        documentSelector: { path: kind, value: Service }
+
+  - it: ingress sin host con keda no preserva el Host (2.5.0)
+    template: templates/ingress.yaml
+    set:
+      deployment:
+        - name: app
+          image: reg/app
+          tag: "1.0.0"
+          service: {}
+          readinessProbe: { path: /, port: 80 }
+          ingress: [{ name: app, path: /app, strip_path: "true" }]
+          keda: { minReplicas: 0 }   # keda: {} es falso en Helm: no activa keda
+    asserts:
+      - equal:
+          path: metadata.annotations["konghq.com/preserve-host"]
+          value: "false"
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.name
+          value: app-keda-interceptor
+
+  - it: ingress con host con keda preserva el Host del cliente
+    template: templates/ingress.yaml
+    asserts:
+      - notExists:
+          path: metadata.annotations["konghq.com/preserve-host"]
 
   - it: falla sin readinessProbe
     template: templates/keda.yaml
@@ -151,7 +182,7 @@ tests:
           keda: { hosts: [x.cl], pdb: false, minReplicas: 1, maxReplicas: 2 }
     asserts:
       - hasDocuments: { count: 3 }
-      - equal: { path: spec.hosts, value: [x.cl] }
+      - equal: { path: spec.hosts, value: [x.cl, app, app.ns1, app.ns1.svc, app.ns1.svc.cluster.local] }
         documentSelector: { path: kind, value: HTTPScaledObject }
       - equal: { path: spec.replicas, value: { min: 1, max: 2 } }
         documentSelector: { path: kind, value: HTTPScaledObject }
