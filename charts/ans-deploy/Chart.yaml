@@ -4,4 +4,4 @@ description: deployments template for ans-chile
 icon: https://www.ant.cl/portal/img/logo_mi_portal.a890b3d2.svg
 name: ans-deploy
 type: application
-version: 2.3.0
+version: 2.4.0

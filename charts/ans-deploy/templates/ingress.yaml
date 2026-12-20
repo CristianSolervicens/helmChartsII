@@ -1,4 +1,11 @@
 {{- range $key, $val := .Values.deployment }}
+{{- /* con keda el backend es el interceptor (Service ExternalName de keda.yaml), no la app */}}
+{{- $backendName := $val.name }}
+{{- $backendPort := 80 }}
+{{- if $val.keda }}
+{{- $backendName = printf "%s-keda-interceptor" $val.name }}
+{{- $backendPort = (($val.keda.interceptor | default dict).port | default 8080) }}
+{{- end }}
 {{- range $ing_key,$ing_val := $val.ingress }}
 ---
 apiVersion: networking.k8s.io/v1
@@ -31,17 +38,17 @@ spec:
         pathType: Prefix
         backend:
           service:
-            name: "{{ $val.name }}"
+            name: "{{ $backendName }}"
             port:
-              number: 80
+              number: {{ $backendPort }}
       {{- end }}
       - path: "{{ $ing_val.path }}"
         pathType: Prefix
         backend:
           service:
-            name: "{{ $val.name }}"
+            name: "{{ $backendName }}"
             port:
-              number: 80
+              number: {{ $backendPort }}
     {{- if $ing_val.host }}
     host: {{ $ing_val.host }}
     {{- end }}

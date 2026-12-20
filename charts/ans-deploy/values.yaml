@@ -74,6 +74,17 @@
 #            algorithm: HS256
 #            key: 
 #            secret: 
+#    terminationGracePeriodSeconds: 60   # optional (2.4.0)
+#    keda:                    # 2.4.0: scale to zero with the KEDA HTTP add-on (excludes hpa/replicas, needs service + readinessProbe)
+#      hosts: [app.example.cl]          # default: hosts of the ingress items
+#      minReplicas: 0                   # default 0
+#      maxReplicas: 1                   # default 1
+#      targetConcurrency: 1             # default 1
+#      scaledownPeriod: 2100            # default 300 (seconds without requests before scaling to 0)
+#      timeouts: { conditionWait: 120s, responseHeader: 35m }
+#      interceptor:
+#        timeouts: { connect: 10000, read: 2100000, write: 2100000, retries: 0 }
+#      pdb: false                       # default true (maxUnavailable: 0)
 #    vpa: "Off"
 #    volumeMounts:
 #      name: azure-blob-storage

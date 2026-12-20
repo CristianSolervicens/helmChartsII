@@ -1,0 +1,16 @@
+suite: 2.4.0 KongIngress del Service de la app
+templates:
+  - templates/kong-ingress.yaml
+tests:
+  - it: timeouts de 1.000.000 ms o más se emiten como entero (antes 2.1e+06)
+    set:
+      deployment:
+        - name: app
+          image: reg/app
+          tag: "1.0.0"
+          service:
+            timeouts: { read: 2100000, write: 2100000 }
+    asserts:
+      - equal: { path: proxy.read_timeout, value: 2100000 }
+      - equal: { path: proxy.connect_timeout, value: 60000 }
+      - equal: { path: proxy.retries, value: 0 }
